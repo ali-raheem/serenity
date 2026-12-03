@@ -342,6 +342,7 @@ This list is also available at [ports.serenityos.net](https://ports.serenityos.n
 | [`tinycc`](tinycc/)                             | Tiny C Compiler (TinyCC)                                      | 0.9.27                | https://github.com/TinyCC/tinycc                                     |
 | [`tinyscheme`](tinyscheme/)                     | TinyScheme Interpreter                                        | 1.42                  | https://sourceforge.net/projects/tinyscheme/                         |
 | [`tinyxml2`](tinyxml2/)                         | TinyXML-2                                                     | 11.0.0                | https://github.com/leethomason/tinyxml2                              |
+| [`tor`](tor/)                                   | Tor                                                           | 0.4.9.18              | https://www.torproject.org/                                          |
 | [`tr`](tr/)                                     | tr (OpenBSD)                                                  | 6.7                   | https://github.com/ibara/libpuffy                                    |
 | [`tree`](tree/)                                 | tree                                                          | 2.3.2                 | https://github.com/Old-Man-Programmer/tree                           |
 | [`tree-sitter`](tree-sitter/)                   | tree-sitter                                                   | 0.27.2                | https://tree-sitter.github.io/                                       |

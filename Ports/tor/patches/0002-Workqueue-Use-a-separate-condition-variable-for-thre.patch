@@ -1,0 +1,66 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Ali Raheem <ClaireNET@shoryuken.me>
+Date: Thu, 3 Dec 2026 01:35:52 +0000
+Subject: [PATCH] Workqueue: Use a separate condition variable for thread
+ startup
+
+The main thread waits for the worker threads to start by waiting on
+pool->condition with pool->control_lock, while the worker threads wait on
+the same condition variable with pool->lock. POSIX leaves concurrent waits
+on one condition variable with different mutexes undefined, and
+SerenityOS's LibC aborts on it. Give the startup handshake its own
+condition variable.
+---
+ src/lib/evloop/workqueue.c | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/src/lib/evloop/workqueue.c b/src/lib/evloop/workqueue.c
+index f4bd989..52294e5 100644
+--- a/src/lib/evloop/workqueue.c
++++ b/src/lib/evloop/workqueue.c
+@@ -96,6 +96,11 @@ struct threadpool_t {
+   int exit;
+   /** Mutex for controlling worker threads' startup and exit. */
+   tor_mutex_t control_lock;
++  /** Condition variable, used with control_lock, that the last worker thread
++   * to start signals to the main thread. It is separate from <b>condition</b>
++   * because POSIX leaves waiting on one condition variable with two different
++   * mutexes at once undefined, and some systems (such as SerenityOS) abort. */
++  tor_cond_t control_condition;
+ };
+ 
+ /** Used to put a workqueue_priority_t value into a bitfield. */
+@@ -291,7 +296,7 @@ worker_thread_main(void *thread_)
+             tor_get_thread_id());
+ 
+   if (++n_worker_threads_running == pool->n_threads_max)
+-    tor_cond_signal_one(&pool->condition);
++    tor_cond_signal_one(&pool->control_condition);
+ 
+   tor_mutex_release(&pool->control_lock);
+ 
+@@ -620,7 +625,7 @@ threadpool_start_threads(threadpool_t *pool, int n)
+ 
+   /* Wait for the last launched thread to confirm us, it has started.
+    * Wait max 30 seconds */
+-  status = tor_cond_wait(&pool->condition, &pool->control_lock, &tv);
++  status = tor_cond_wait(&pool->control_condition, &pool->control_lock, &tv);
+ 
+ check_status:
+   switch (status) {
+@@ -703,6 +708,7 @@ threadpool_new(int n_threads,
+   tor_mutex_init_nonrecursive(&pool->lock);
+   tor_cond_init(&pool->condition);
+   tor_mutex_init_nonrecursive(&pool->control_lock);
++  tor_cond_init(&pool->control_condition);
+   pool->exit = 0;
+ 
+   unsigned i;
+@@ -740,6 +746,7 @@ threadpool_free_(threadpool_t *pool)
+   log_debug(LD_GENERAL, "Beginning to clean up...");
+ 
+   tor_cond_uninit(&pool->condition);
++  tor_cond_uninit(&pool->control_condition);
+   tor_mutex_uninit(&pool->lock);
+   tor_mutex_uninit(&pool->control_lock);
+ 
