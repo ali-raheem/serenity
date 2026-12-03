@@ -149,6 +149,7 @@ This list is also available at [ports.serenityos.net](https://ports.serenityos.n
 | [`libassuan`](libassuan/)                       | libassuan                                                     | 3.0.2                 | https://gnupg.org/software/libassuan/index.html                      |
 | [`libatomic_ops`](libatomic_ops/)               | libatomic_ops                                                 | 7.10.0                | https://github.com/bdwgc/libatomic_ops/                              |
 | [`libenet`](libenet/)                           | libenet                                                       | 1.3.18                | http://sauerbraten.org/enet/                                         |
+| [`libevent`](libevent/)                         | libevent                                                      | 2.1.12                | https://libevent.org/                                                |
 | [`libexpat`](libexpat/)                         | Expat                                                         | 2.6.4                 | https://libexpat.github.io/                                          |
 | [`libffi`](libffi/)                             | libffi                                                        | 3.8.1                 | https://www.sourceware.org/libffi/                                   |
 | [`libfftw3`](libfftw3/)                         | Fastest Fourier Transform in the West (double precision)      | 3.3.11                | https://www.fftw.org/                                                |
