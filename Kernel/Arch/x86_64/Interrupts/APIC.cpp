@@ -637,8 +637,10 @@ void APIC::setup_local_timer(u32 ticks, TimerMode timer_mode, bool enable)
     }
     write_register(APIC_REG_TIMER_CONFIGURATION, config);
 
+    // ticks is in timer counts, which APICTimer calibrated with this divisor
+    // already applied, so it must not be divided again.
     if (timer_mode == TimerMode::Periodic)
-        write_register(APIC_REG_TIMER_INITIAL_COUNT, ticks / get_timer_divisor());
+        write_register(APIC_REG_TIMER_INITIAL_COUNT, ticks);
 }
 
 void APIC::set_timer_count(u32 count)
