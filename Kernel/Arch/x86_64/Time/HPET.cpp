@@ -170,7 +170,17 @@ void HPET::update_non_periodic_comparator_value(HPETComparator const& comparator
 
 u64 HPET::read_counter_raw() const
 {
-    return m_registers->main_counter_value;
+    // Read the two halves separately and retry if the high half moved: a
+    // 64-bit access can be split into two 32-bit ones (QEMU does this), and a
+    // read that straddles a low-half wrap then comes back 2^32 ticks ahead,
+    // after which the next read looks like time went backwards.
+    auto const volatile* halves = reinterpret_cast<u32 const volatile*>(&m_registers->main_counter_value);
+    u32 high, low;
+    do {
+        high = halves[1];
+        low = halves[0];
+    } while (high != halves[1]);
+    return ((u64)high << 32) | low;
 }
 
 void HPET::set_comparator_enabled(HPETComparator const& comparator, bool enable)
