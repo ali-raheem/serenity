@@ -69,9 +69,11 @@ public:
     BufferMode buffer_mode() const { return m_buffer_mode; }
 
 protected:
-    static constexpr size_t receive_buffer_size = 256 * KiB;
+    // Each socket owns a DoubleBuffer of twice this size in kernel memory, so it
+    // bounds how many sockets fit in the kernel address space.
+    static constexpr size_t receive_buffer_size = 32 * KiB;
 
-    IPv4Socket(int type, int protocol, NonnullOwnPtr<DoubleBuffer> receive_buffer, OwnPtr<KBuffer> optional_scratch_buffer);
+    IPv4Socket(int type, int protocol, NonnullOwnPtr<DoubleBuffer> receive_buffer);
     virtual StringView class_name() const override { return "IPv4Socket"sv; }
 
     void set_bound() { m_bound.set(); }
@@ -83,6 +85,7 @@ protected:
     virtual ErrorOr<size_t> protocol_send(UserOrKernelBuffer const&, size_t) { return ENOTIMPL; }
     virtual ErrorOr<void> protocol_connect(OpenFileDescription&) { return {}; }
     virtual ErrorOr<size_t> protocol_size(ReadonlyBytes /* raw_ipv4_packet */) { return ENOTIMPL; }
+    virtual ReadonlyBytes protocol_payload(ReadonlyBytes /* raw_ipv4_packet */) { VERIFY_NOT_REACHED(); }
     virtual bool protocol_is_disconnected() const { return false; }
 
     virtual void shut_down_for_reading() override;
@@ -133,7 +136,6 @@ private:
 
     BufferMode m_buffer_mode { BufferMode::Packets };
 
-    OwnPtr<KBuffer> m_scratch_buffer;
 
     IntrusiveListNode<IPv4Socket> m_list_node;
 
