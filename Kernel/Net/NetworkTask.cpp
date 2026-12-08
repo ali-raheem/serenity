@@ -542,7 +542,7 @@ void flush_delayed_tcp_acks()
     if (remaining_sockets.size() != delayed_ack_sockets->size()) {
         delayed_ack_sockets->clear();
         if (remaining_sockets.size() > 0)
-            dbgln("flush_delayed_tcp_acks: {} sockets remaining", remaining_sockets.size());
+            dbgln_if(TCP_SOCKET_DEBUG, "flush_delayed_tcp_acks: {} sockets remaining", remaining_sockets.size());
         for (auto&& socket : remaining_sockets)
             delayed_ack_sockets->set(move(socket));
     }
@@ -656,7 +656,7 @@ void handle_tcp(IPv4Packet const& ipv4_packet, UnixDateTime const& packet_timest
 
     switch (socket->state()) {
     case TCPSocket::State::Closed:
-        dbgln("handle_tcp: unexpected flags in Closed state ({:x}) for socket with tuple {}", tcp_packet.flags(), tuple.to_string());
+        dbgln_if(TCP_SOCKET_DEBUG, "handle_tcp: unexpected flags in Closed state ({:x}) for socket with tuple {}", tcp_packet.flags(), tuple.to_string());
         if (tcp_packet.has_rst()) {
             return;
         }
@@ -665,7 +665,7 @@ void handle_tcp(IPv4Packet const& ipv4_packet, UnixDateTime const& packet_timest
         (void)socket->send_tcp_packet(TCPFlags::RST | TCPFlags::ACK);
         return;
     case TCPSocket::State::TimeWait:
-        dbgln("handle_tcp: unexpected flags in TimeWait state ({:x}) for socket with tuple {}", tcp_packet.flags(), tuple.to_string());
+        dbgln_if(TCP_SOCKET_DEBUG, "handle_tcp: unexpected flags in TimeWait state ({:x}) for socket with tuple {}", tcp_packet.flags(), tuple.to_string());
         (void)socket->send_tcp_packet(TCPFlags::RST);
         socket->set_state(TCPSocket::State::Closed);
         return;
@@ -692,7 +692,7 @@ void handle_tcp(IPv4Packet const& ipv4_packet, UnixDateTime const& packet_timest
             return;
         }
         default:
-            dbgln("handle_tcp: unexpected flags in Listen state ({:x})", tcp_packet.flags());
+            dbgln_if(TCP_SOCKET_DEBUG, "handle_tcp: unexpected flags in Listen state ({:x})", tcp_packet.flags());
             // socket->send_tcp_packet(TCPFlags::RST);
             return;
         }
@@ -727,7 +727,7 @@ void handle_tcp(IPv4Packet const& ipv4_packet, UnixDateTime const& packet_timest
             socket->set_setup_state(Socket::SetupState::Completed);
             return;
         default:
-            dbgln("handle_tcp: unexpected flags in SynSent state ({:x})", tcp_packet.flags());
+            dbgln_if(TCP_SOCKET_DEBUG, "handle_tcp: unexpected flags in SynSent state ({:x})", tcp_packet.flags());
             (void)socket->send_tcp_packet(TCPFlags::RST);
             socket->set_state(TCPSocket::State::Closed);
             socket->set_error(TCPSocket::Error::UnexpectedFlagsDuringConnect);
@@ -769,7 +769,7 @@ void handle_tcp(IPv4Packet const& ipv4_packet, UnixDateTime const& packet_timest
             dbgln("handle_tcp: ignoring SYN for partially established connection");
             return;
         default:
-            dbgln("handle_tcp: unexpected flags in SynReceived state ({:x})", tcp_packet.flags());
+            dbgln_if(TCP_SOCKET_DEBUG, "handle_tcp: unexpected flags in SynReceived state ({:x})", tcp_packet.flags());
             (void)socket->send_tcp_packet(TCPFlags::RST);
             socket->set_state(TCPSocket::State::Closed);
             return;
@@ -777,7 +777,7 @@ void handle_tcp(IPv4Packet const& ipv4_packet, UnixDateTime const& packet_timest
     case TCPSocket::State::CloseWait:
         switch (tcp_packet.flags()) {
         default:
-            dbgln("handle_tcp: unexpected flags in CloseWait state ({:x})", tcp_packet.flags());
+            dbgln_if(TCP_SOCKET_DEBUG, "handle_tcp: unexpected flags in CloseWait state ({:x})", tcp_packet.flags());
             (void)socket->send_tcp_packet(TCPFlags::RST);
             socket->set_state(TCPSocket::State::Closed);
             return;
@@ -789,7 +789,7 @@ void handle_tcp(IPv4Packet const& ipv4_packet, UnixDateTime const& packet_timest
             socket->set_state(TCPSocket::State::Closed);
             return;
         default:
-            dbgln("handle_tcp: unexpected flags in LastAck state ({:x})", tcp_packet.flags());
+            dbgln_if(TCP_SOCKET_DEBUG, "handle_tcp: unexpected flags in LastAck state ({:x})", tcp_packet.flags());
             (void)socket->send_tcp_packet(TCPFlags::RST);
             socket->set_state(TCPSocket::State::Closed);
             return;
@@ -811,7 +811,7 @@ void handle_tcp(IPv4Packet const& ipv4_packet, UnixDateTime const& packet_timest
             (void)socket->send_ack(true);
             return;
         default:
-            dbgln("handle_tcp: unexpected flags in FinWait1 state ({:x})", tcp_packet.flags());
+            dbgln_if(TCP_SOCKET_DEBUG, "handle_tcp: unexpected flags in FinWait1 state ({:x})", tcp_packet.flags());
             (void)socket->send_tcp_packet(TCPFlags::RST);
             socket->set_state(TCPSocket::State::Closed);
             return;
@@ -840,7 +840,7 @@ void handle_tcp(IPv4Packet const& ipv4_packet, UnixDateTime const& packet_timest
             return;
 
         default:
-            dbgln("handle_tcp: unexpected flags in FinWait2 state ({:x})", tcp_packet.flags());
+            dbgln_if(TCP_SOCKET_DEBUG, "handle_tcp: unexpected flags in FinWait2 state ({:x})", tcp_packet.flags());
             (void)socket->send_tcp_packet(TCPFlags::RST);
             socket->set_state(TCPSocket::State::Closed);
             return;
@@ -852,7 +852,7 @@ void handle_tcp(IPv4Packet const& ipv4_packet, UnixDateTime const& packet_timest
             socket->set_state(TCPSocket::State::TimeWait);
             return;
         default:
-            dbgln("handle_tcp: unexpected flags in Closing state ({:x})", tcp_packet.flags());
+            dbgln_if(TCP_SOCKET_DEBUG, "handle_tcp: unexpected flags in Closing state ({:x})", tcp_packet.flags());
             (void)socket->send_tcp_packet(TCPFlags::RST);
             socket->set_state(TCPSocket::State::Closed);
             return;

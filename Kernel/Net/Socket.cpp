@@ -128,7 +128,15 @@ ErrorOr<void> Socket::setsockopt(int level, int option, Userspace<void const*> u
         return {};
     }
     case SO_REUSEADDR:
-        dbgln("FIXME: SO_REUSEADDR requested, but not implemented.");
+    {
+        // Tor asks for this on every socket; with serial_debug on, logging it
+        // each time costs real time under load, so say it once.
+        static bool warned = false;
+        if (!warned) {
+            warned = true;
+            dbgln("FIXME: SO_REUSEADDR requested, but not implemented.");
+        }
+    }
         return {};
     case SO_BROADCAST: {
         if (user_value_size != sizeof(int))
