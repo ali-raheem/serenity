@@ -126,6 +126,7 @@ set(KERNEL_SOURCES
     Devices/Storage/USB/UAS/UASStorageDevice.cpp
     Devices/Storage/VirtIO/VirtIOBlockController.cpp
     Devices/Storage/VirtIO/VirtIOBlockDevice.cpp
+    Devices/Storage/VirtIO/VirtIOSCSIController.cpp
     Devices/Storage/StorageController.cpp
     Devices/Storage/StorageDevice.cpp
     Devices/Storage/StorageManagement.cpp

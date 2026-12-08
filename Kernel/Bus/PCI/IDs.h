@@ -25,6 +25,8 @@ enum DeviceID {
     VirtIONetAdapter = 0x1000,
     VirtIOBlockDevice = 0x1001,
     VirtIOConsole = 0x1003,
+    VirtIOSCSI = 0x1004,
+    VirtIOSCSIModern = 0x1048,
     VirtIOEntropy = 0x1005,
     VirtIOGPU = 0x1050,
     VirtIOInput = 0x1052,

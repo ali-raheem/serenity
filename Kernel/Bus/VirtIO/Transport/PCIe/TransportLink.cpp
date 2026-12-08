@@ -31,6 +31,8 @@ StringView PCIeTransportLink::determine_device_class_name() const
             return "VirtIOConsole"sv;
         case 4:
             return "VirtIORNG"sv;
+        case 8:
+            return "VirtIOSCSI"sv;
         case 18:
             return "VirtIOInput"sv;
         default:
@@ -50,6 +52,9 @@ StringView PCIeTransportLink::determine_device_class_name() const
         return "VirtIOConsole"sv;
     case PCI::DeviceID::VirtIOEntropy:
         return "VirtIORNG"sv;
+    case PCI::DeviceID::VirtIOSCSI:
+    case PCI::DeviceID::VirtIOSCSIModern:
+        return "VirtIOSCSI"sv;
     case PCI::DeviceID::VirtIOGPU:
         return "VirtIOGPU"sv;
     case PCI::DeviceID::VirtIOInput:

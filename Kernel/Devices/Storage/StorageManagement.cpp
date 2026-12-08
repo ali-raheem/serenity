@@ -22,6 +22,7 @@
 #include <Kernel/Devices/Storage/SD/SDHostController.h>
 #include <Kernel/Devices/Storage/StorageManagement.h>
 #include <Kernel/Devices/Storage/VirtIO/VirtIOBlockController.h>
+#include <Kernel/Devices/Storage/VirtIO/VirtIOSCSIController.h>
 #include <Kernel/FileSystem/Ext2FS/FileSystem.h>
 #include <Kernel/FileSystem/MountFile.h>
 #include <Kernel/FileSystem/VirtualFileSystem.h>
@@ -129,6 +130,12 @@ UNMAP_AFTER_INIT void StorageManagement::enumerate_pci_controllers(bool nvme_pol
                 } else {
                     m_controllers.try_append(controller.release_value()).release_value_but_fixme_should_propagate_errors();
                 }
+            }
+            if (VirtIOSCSIController::is_handled(device_identifier)) {
+                if (auto controller = VirtIOSCSIController::create(device_identifier); !controller.is_error())
+                    m_controllers.try_append(controller.release_value()).release_value_but_fixme_should_propagate_errors();
+                else
+                    dmesgln("Unable to initialize VirtIO SCSI controller: {}", controller.error());
             }
             if (VirtIOBlockController::is_handled(device_identifier)) {
                 if (virtio_controller.is_null()) {
