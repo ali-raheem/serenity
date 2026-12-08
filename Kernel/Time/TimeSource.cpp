@@ -27,10 +27,17 @@ u64 TimeSource::update_time(u64& seconds_since_boot, u32& ticks_this_second, boo
     u64 current_value = read_counter();
 
     u64 delta_ticks = m_counter_drift;
-    if (current_value >= m_counter_last_read)
+    if (current_value >= m_counter_last_read) {
         delta_ticks += current_value - m_counter_last_read;
-    else
+    } else if (m_counter_size == TimeSource::CounterSize::Bits64) {
+        // A 64-bit counter does not wrap within any real uptime, so a smaller
+        // value is a bad read, not a wrap. Treating it as a wrap would add
+        // 2^64 ticks and throw the clock thousands of years ahead. Count no
+        // time and keep the last good value.
+        current_value = m_counter_last_read;
+    } else {
         delta_ticks += (NumericLimits<u64>::max() - m_counter_last_read + 1) + current_value;
+    }
 
     u64 ticks_since_last_second = static_cast<u64>(ticks_this_second) + delta_ticks;
     seconds_since_boot += ticks_since_last_second / frequency();
