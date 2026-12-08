@@ -134,6 +134,12 @@ Optional<u16> Queue::take_free_slot()
 bool Queue::should_notify() const
 {
     VERIFY(m_lock.is_locked());
+    // The caller has just published a new available index. Make sure that store
+    // is visible to the device before we read its flags: otherwise the CPU may
+    // read a stale VIRTQ_USED_F_NO_NOTIFY (x86 lets a load pass an earlier
+    // store), while the device has already stopped polling and re-checked the
+    // ring. Then neither side sees the new request and it never completes.
+    full_memory_fence();
     auto device_flags = m_device->flags;
     return !(device_flags & VIRTQ_USED_F_NO_NOTIFY);
 }
