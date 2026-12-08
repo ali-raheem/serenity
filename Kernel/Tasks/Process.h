@@ -881,7 +881,12 @@ public:
         ErrorOr<NonnullRefPtr<OpenFileDescription>> open_file_description(int fd) const;
 
     private:
-        static constexpr size_t s_max_open_file_descriptors { FD_SETSIZE };
+        // Not tied to FD_SETSIZE: select() is limited to that, but poll() and
+        // everything else can use the whole table. Every process has a table of
+        // this many 16-byte entries, so this stays modest. 2048 lets a Tor relay hold about 2,000
+        // sockets (Tor caps itself 32 below this); on a 2-vCPU host under QEMU
+        // user-mode networking, ~3,000 was more than the guest could serve.
+        static constexpr size_t s_max_open_file_descriptors { 2048 };
         Vector<OpenFileDescriptionAndFlags> m_fds_metadatas;
     };
 
