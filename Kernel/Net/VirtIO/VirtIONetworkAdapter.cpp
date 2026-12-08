@@ -220,15 +220,7 @@ void VirtIONetworkAdapter::handle_queue_update(u16 queue_index)
         SpinlockLocker queue_lock(queue.lock());
         SpinlockLocker ringbuffer_lock(m_tx_buffers->lock());
 
-        size_t used;
-        VirtIO::QueueChain popped_chain = queue.pop_used_buffer_chain(used);
-        do {
-            popped_chain.for_each([this](PhysicalAddress address, size_t length) {
-                m_tx_buffers->reclaim_space(address, length);
-            });
-            popped_chain.release_buffer_slots_to_queue();
-            popped_chain = queue.pop_used_buffer_chain(used);
-        } while (!popped_chain.is_empty());
+        reclaim_transmitted_buffers(queue);
     } else {
         dmesgln("VirtIONetworkAdapter: unexpected update for queue {}", queue_index);
     }
@@ -253,6 +245,20 @@ static bool copy_data_to_chain(VirtIO::QueueChain& chain, Memory::RingBuffer& ri
     return true;
 }
 
+// Called with the TX queue lock and the TX ring buffer lock held.
+void VirtIONetworkAdapter::reclaim_transmitted_buffers(VirtIO::Queue& queue)
+{
+    size_t used;
+    VirtIO::QueueChain popped_chain = queue.pop_used_buffer_chain(used);
+    while (!popped_chain.is_empty()) {
+        popped_chain.for_each([this](PhysicalAddress address, size_t length) {
+            m_tx_buffers->reclaim_space(address, length);
+        });
+        popped_chain.release_buffer_slots_to_queue();
+        popped_chain = queue.pop_used_buffer_chain(used);
+    }
+}
+
 void VirtIONetworkAdapter::send_raw(ReadonlyBytes payload)
 {
     dbgln_if(VIRTIO_DEBUG, "VirtIONetworkAdapter: send_raw length={}", payload.size());
@@ -262,9 +268,25 @@ void VirtIONetworkAdapter::send_raw(ReadonlyBytes payload)
     VirtIO::QueueChain chain(queue);
 
     SpinlockLocker ringbuffer_lock(m_tx_buffers->lock());
+
+    // Free whatever the device has finished sending before checking for room.
+    // Relying only on the TX interrupt meant one missed interrupt left every
+    // TX buffer marked busy for good, and all later packets were dropped
+    // (ClaireNO2, 8 December 2026). Linux reclaims on transmit the same way.
+    reclaim_transmitted_buffers(queue);
+
     if (m_tx_buffers->available_bytes() < sizeof(VirtIONetHdr) + payload.size()) {
         // We can drop packets that don't fit to apply back pressure on eager senders.
-        dmesgln("VirtIONetworkAdapter: not enough space in the buffer. Dropping packet");
+        dbgln_if(VIRTIO_DEBUG, "VirtIONetworkAdapter: not enough space in the buffer. Dropping packet");
+        return;
+    }
+
+    // The header and the payload can each wrap around the ring buffer, so a
+    // packet needs up to four descriptors. Under heavy load the device can
+    // be slower to hand them back than we are to send, so drop the packet
+    // (TCP will resend it) rather than fail half way through the chain.
+    if (queue.free_slot_count() < 4) {
+        dbgln_if(VIRTIO_DEBUG, "VirtIONetworkAdapter: no free transmit descriptors. Dropping packet");
         return;
     }
 

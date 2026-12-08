@@ -42,6 +42,7 @@ private:
 
     // NetworkAdapter
     virtual void send_raw(ReadonlyBytes) override;
+    void reclaim_transmitted_buffers(VirtIO::Queue&);
 
 private:
     VirtIO::Configuration const* m_device_config { nullptr };
