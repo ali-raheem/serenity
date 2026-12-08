@@ -72,6 +72,7 @@ public:
 private:
 #if ARCH(X86_64)
     void probe_and_set_x86_hardware_timers();
+    void probe_and_set_x86_timers_without_hpet();
     void increment_time_since_boot_hpet();
 #elif ARCH(AARCH64)
     void probe_and_set_aarch64_hardware_timers();

@@ -13,6 +13,7 @@ enum class HardwareTimerType {
     HighPrecisionEventTimer, // also known as IA-PC HPET
     LocalAPICTimer,          // Local APIC
     TSC,                     // Time Stamp Counter
+    ACPIPMTimer,             // ACPI power management timer
 
     // AArch64
     RPiTimer,

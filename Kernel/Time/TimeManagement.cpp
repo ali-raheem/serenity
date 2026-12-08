@@ -14,6 +14,7 @@
 #    include <Kernel/Arch/x86_64/ASM_wrapper.h>
 #    include <Kernel/Arch/x86_64/Interrupts/APIC.h>
 #    include <Kernel/Arch/x86_64/RTC.h>
+#    include <Kernel/Arch/x86_64/Time/ACPIPMTimer.h>
 #    include <Kernel/Arch/x86_64/Time/APICTimer.h>
 #    include <Kernel/Arch/x86_64/Time/HPET.h>
 #    include <Kernel/Arch/x86_64/Time/HPETComparator.h>
@@ -253,8 +254,41 @@ UNMAP_AFTER_INIT Vector<HardwareTimerBase*> TimeManagement::scan_for_non_periodi
 }
 
 #if ARCH(X86_64)
+UNMAP_AFTER_INIT void TimeManagement::probe_and_set_x86_timers_without_hpet()
+{
+    // No HPET (common on KVM hosts that disable it): keep time with the ACPI
+    // PM timer (or the TSC calibrated against it, if invariant) and drive the
+    // system tick with the local APIC timer.
+    auto pm_timer_or_error = ACPIPMTimer::try_create();
+    if (pm_timer_or_error.is_error())
+        PANIC("TimeManagement: No HPET and no usable ACPI PM timer");
+    if (!APIC::initialized())
+        PANIC("TimeManagement: No HPET, and no local APIC to drive the system timer");
+
+    auto pm_timer = pm_timer_or_error.release_value();
+    register_time_source(pm_timer).release_value_but_fixme_should_propagate_errors();
+    m_time_source = pm_timer;
+
+    if (TSC::is_supported_and_invariant()) {
+        auto tsc = TSC::create(*m_time_source).release_value_but_fixme_should_propagate_errors();
+        register_time_source(tsc).release_value_but_fixme_should_propagate_errors();
+        m_time_source = tsc;
+    }
+
+    auto* apic_timer = APIC::the().initialize_timers(*m_time_source);
+    if (!apic_timer)
+        PANIC("TimeManagement: No HPET, and the local APIC timer could not be set up");
+    dmesgln("Duration: No HPET; using APIC timer as system timer, {} as time source", m_time_source->model());
+    m_system_timer = apic_timer;
+}
+
 UNMAP_AFTER_INIT void TimeManagement::probe_and_set_x86_hardware_timers()
 {
+    if (!HPET::initialized() || m_hardware_timers.is_empty()) {
+        probe_and_set_x86_timers_without_hpet();
+        return;
+    }
+
     auto periodic_timers = scan_and_initialize_periodic_timers();
     auto non_periodic_timers = scan_for_non_periodic_timers();
 

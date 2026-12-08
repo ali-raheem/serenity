@@ -150,6 +150,16 @@ UNMAP_AFTER_INIT ErrorOr<void> Parser::process_fadt_data()
 
     m_arm_architecture_boot_flags = sdt->arm_boot_arch;
 
+    // The PM timer block: prefer the 64-bit X_PM_TMR_BLK (revision 2+) when
+    // it names an I/O port, else the legacy 32-bit PM_TMR_BLK.
+    if (sdt->h.length >= offsetof(::ACPI::Structures::FADT, x_pm_tmr_blk) + sizeof(sdt->x_pm_tmr_blk)
+        && sdt->x_pm_tmr_blk.address_space == ::ACPI::GenericAddressStructure::AddressSpace::SystemIO
+        && sdt->x_pm_tmr_blk.address != 0 && sdt->x_pm_tmr_blk.address <= 0xffff) {
+        m_pm_timer_port = static_cast<u16>(sdt->x_pm_tmr_blk.address);
+    } else if (sdt->PM_TMR_BLK != 0 && sdt->PM_TMR_BLK <= 0xffff && sdt->PM_TMR_LEN == 4) {
+        m_pm_timer_port = static_cast<u16>(sdt->PM_TMR_BLK);
+    }
+
     m_interrupt_handler = TRY(InterruptHandler::create(*this, sdt->sci_int));
 
     return {};

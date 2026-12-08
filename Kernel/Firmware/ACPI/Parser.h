@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <AK/Optional.h>
 #include <AK/Types.h>
 #include <Kernel/Boot/CommandLine.h>
 #include <Kernel/Firmware/ACPI/Initialize.h>
@@ -45,6 +46,7 @@ public:
     }
 
     ::ACPI::FADTFlags::HardwareFeatures const& hardware_features() const { return m_hardware_flags; }
+    Optional<u16> pm_timer_port() const { return m_pm_timer_port; }
     ::ACPI::FADTFlags::x86_Specific_Flags const& x86_specific_flags() const { return m_x86_specific_flags; }
     ::ACPI::FADTFlags::ARMArchitectureBootFlags const& arm_architecture_boot_flags() const { return m_arm_architecture_boot_flags; }
 
@@ -105,6 +107,7 @@ private:
 
     Vector<PhysicalAddress> m_sdt_pointers;
     PhysicalAddress m_fadt;
+    Optional<u16> m_pm_timer_port;
 
     bool m_xsdt_supported { false };
     ::ACPI::FADTFlags::HardwareFeatures m_hardware_flags;
