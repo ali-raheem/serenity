@@ -10,6 +10,8 @@
 #include <AK/StdLibExtras.h>
 #include <AK/Time.h>
 #if ARCH(X86_64)
+#    include <Kernel/Arch/Processor.h>
+#    include <Kernel/Arch/x86_64/ASM_wrapper.h>
 #    include <Kernel/Arch/x86_64/Interrupts/APIC.h>
 #    include <Kernel/Arch/x86_64/RTC.h>
 #    include <Kernel/Arch/x86_64/Time/APICTimer.h>
@@ -81,6 +83,15 @@ ErrorOr<void> TimeManagement::register_rtc(NonnullOwnPtr<RealTimeClock> rtc)
 
 u64 TimeManagement::scheduler_current_time()
 {
+#if ARCH(X86_64)
+    // This runs on every trap, and its values are only compared with each
+    // other, so the TSC will do even if its rate may vary. Reading the time
+    // source instead can mean an HPET or ACPI PM timer access each time, and
+    // under virtualization each of those is a VM exit: that kept an idle
+    // guest at 100% host CPU.
+    if (Processor::current().has_feature(CPUFeature::TSC))
+        return read_tsc();
+#endif
     // FIXME: Take a closer look at this
     return m_time_source->read_counter();
 }
