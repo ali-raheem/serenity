@@ -903,9 +903,14 @@ void retransmit_tcp_packets()
     // in case retransmit_packets() realizes that it wants to close the socket.
     Vector<NonnullRefPtr<TCPSocket>, 16> sockets;
     TCPSocket::sockets_for_retransmit().for_each_shared([&](auto const& socket) {
+        // A socket whose last reference has just gone is still on this list
+        // until its destructor takes it off (it waits for our lock), so only
+        // keep sockets that are still alive.
+        if (!socket.try_ref())
+            return;
         // We ignore allocation failures above the first 16 guaranteed socket slots, as
         // we will just retransmit their packets the next time around
-        (void)sockets.try_append(socket);
+        (void)sockets.try_append(adopt_ref(const_cast<TCPSocket&>(socket)));
     });
 
     for (auto& socket : sockets) {
