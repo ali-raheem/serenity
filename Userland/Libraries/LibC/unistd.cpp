@@ -16,6 +16,7 @@
 #include <bits/pthread_integration.h>
 #include <dirent.h>
 #include <errno.h>
+#include <limits.h>
 #include <fcntl.h>
 #include <getopt.h>
 #include <grp.h>
@@ -1101,6 +1102,19 @@ long sysconf(int name)
 int getpagesize()
 {
     return PAGE_SIZE;
+}
+
+// https://pubs.opengroup.org/onlinepubs/9799919799/functions/getentropy.html
+int getentropy(void* buffer, size_t length)
+{
+    if (length > GETENTROPY_MAX) {
+        errno = EINVAL;
+        return -1;
+    }
+    // Uses the getrandom syscall, so it needs no file descriptor and keeps
+    // working when a process has run out of them.
+    int rc = syscall(SC_getrandom, buffer, length, 0);
+    __RETURN_WITH_ERRNO(rc, 0, -1);
 }
 
 // https://pubs.opengroup.org/onlinepubs/9699919799/functions/pause.html

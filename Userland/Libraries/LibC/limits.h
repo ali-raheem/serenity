@@ -14,6 +14,8 @@
 #define PIPE_BUF 4096
 
 #define INT_MAX INT32_MAX
+
+#define GETENTROPY_MAX 256
 #define INT_MIN INT32_MIN
 
 #define UINT_MAX UINT32_MAX

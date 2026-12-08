@@ -38,6 +38,7 @@ void dump_backtrace(void);
 int fsync(int fd);
 int gettid(void);
 int getpagesize(void);
+int getentropy(void* buffer, size_t length);
 pid_t fork(void);
 pid_t vfork(void);
 int daemon(int nochdir, int noclose);
