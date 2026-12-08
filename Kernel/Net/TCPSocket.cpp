@@ -76,20 +76,12 @@ void TCPSocket::set_state(State new_state)
         // with, so there's no point in keeping the receive buffer around.
         drop_receive_buffer();
 
-        auto deadline = TimeManagement::the().current_time(CLOCK_MONOTONIC_COARSE) + maximum_segment_lifetime;
-        auto timer_was_added = TimerQueue::the().add_timer_without_id(*m_timer, CLOCK_MONOTONIC_COARSE, deadline, [&]() {
-            dbgln_if(TCP_SOCKET_DEBUG, "TCPSocket({}) TimeWait timer elpased", this);
-            if (m_state == State::TimeWait) {
-                m_state = State::Closed;
-                do_state_closed();
-            }
-        });
-
-        if (!timer_was_added) [[unlikely]] {
-            dbgln_if(TCP_SOCKET_DEBUG, "TCPSocket({}) TimeWait timer deadline is in the past", this);
-            m_state = State::Closed;
-            new_state = State::Closed;
-        }
+        // The Network Task closes TimeWait sockets once this passes (see
+        // reap_time_wait_sockets()). This used to be a TimerQueue callback,
+        // but those run as deferred calls, often on the idle thread, where
+        // taking the closing_sockets() mutex or dropping the last reference
+        // to a socket (which takes sockets_by_tuple()) panics the kernel.
+        m_time_wait_deadline = TimeManagement::the().current_time(CLOCK_MONOTONIC_COARSE) + maximum_segment_lifetime;
     }
 
     if (new_state == State::Closed)
@@ -97,6 +89,32 @@ void TCPSocket::set_state(State new_state)
 
     if (previous_role != m_role || was_disconnected != protocol_is_disconnected())
         evaluate_block_conditions();
+}
+
+void TCPSocket::reap_time_wait_sockets()
+{
+    // Called from the Network Task loop, which runs for every packet; a
+    // sweep a second is plenty for a 120-second TimeWait.
+    static Duration next_sweep;
+    auto now = TimeManagement::the().current_time(CLOCK_MONOTONIC_COARSE);
+    if (now < next_sweep)
+        return;
+    next_sweep = now + Duration::from_seconds(1);
+
+    Vector<NonnullRefPtr<TCPSocket>, 16> expired;
+    closing_sockets().with_shared([&](auto const& table) {
+        for (auto const& it : table) {
+            auto const& socket = it.value;
+            // Allocation failures past 16 just leave sockets for next time.
+            if (socket && socket->state() == State::TimeWait && socket->m_time_wait_deadline <= now)
+                (void)expired.try_append(*socket);
+        }
+    });
+    for (auto& socket : expired) {
+        MutexLocker locker(socket->mutex());
+        if (socket->state() == State::TimeWait)
+            socket->set_state(State::Closed);
+    }
 }
 
 void TCPSocket::do_state_closed()

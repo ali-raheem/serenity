@@ -101,6 +101,7 @@ void NetworkTask_main(void*)
     while (!Process::current().is_dying()) {
         flush_delayed_tcp_acks();
         retransmit_tcp_packets();
+        TCPSocket::reap_time_wait_sockets();
 
         auto timeout_callback = [&wait_state, &packet_wait_queue] {
             wait_state.with([](WaitState& state) { state.timeout_expired = true; });

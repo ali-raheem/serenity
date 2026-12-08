@@ -166,6 +166,7 @@ public:
     void release_for_accept(NonnullRefPtr<TCPSocket>);
 
     void retransmit_packets();
+    static void reap_time_wait_sockets();
 
     virtual ErrorOr<void> close() override;
 
@@ -258,6 +259,7 @@ private:
     Optional<IPv4SocketTuple> m_registered_socket_tuple;
 
     NonnullRefPtr<Timer> m_timer;
+    Duration m_time_wait_deadline;
 
 public:
     using RetransmitList = IntrusiveList<&TCPSocket::m_retransmit_list_node>;
