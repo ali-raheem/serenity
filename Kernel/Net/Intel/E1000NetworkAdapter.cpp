@@ -327,14 +327,18 @@ bool E1000NetworkAdapter::handle_interrupt()
     if (status & INTERRUPT_RXO) {
         dbgln_if(E1000_DEBUG, "E1000: RX buffer overrun");
     }
-    if (status & INTERRUPT_RXT0) {
+    // Drain the RX ring on any RX event, not only RXT0. If a packet arrives
+    // after receive() finished, and the ring then fills up, the device only
+    // raises RXO/RXDMT0 from then on; ignoring those left RX stalled for good.
+    if (status & (INTERRUPT_RXT0 | INTERRUPT_RXO | INTERRUPT_RXDMT0))
         receive();
-    }
 
     // There is at most one waiter as the wait queue itself is behind the mutex.
     m_wait_queue.notify_one();
 
-    out32(REG_INTERRUPT_CAUSE_READ, 0xffffffff);
+    // Reading ICR already cleared these causes. Clearing all of them here
+    // would also drop any that arrived while we were handling this interrupt.
+    out32(REG_INTERRUPT_CAUSE_READ, status);
     return true;
 }
 
@@ -465,11 +469,13 @@ void E1000NetworkAdapter::send_raw(ReadonlyBytes payload)
     auto& descriptor = m_tx_descriptors[m_tx_tail];
 
     if (descriptor.status == 0) {
-        // Someone is still using the descriptor, let's wait until it's free.
-        m_wait_queue.wait_until([&descriptor]() {
-                        return descriptor.status == 0;
-                    })
-            .release_value_but_fixme_should_propagate_errors();
+        // The ring is full: the device has not finished with this descriptor.
+        // The old code meant to wait here, but its condition was inverted so it
+        // overwrote a descriptor still in flight. TX-done interrupts are not
+        // enabled, so waiting could block forever; drop the packet instead and
+        // let TCP retransmit, as the virtio-net driver does.
+        dbgln_if(E1000_DEBUG, "E1000: TX ring full, dropping packet");
+        return;
     }
 
     VERIFY(payload.size() <= tx_buffer_size);
