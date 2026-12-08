@@ -45,6 +45,7 @@ StringView PCIeTransportLink::determine_device_class_name() const
     VERIFY(id.vendor_id == PCI::VendorID::VirtIO);
     switch (id.device_id) {
     case PCI::DeviceID::VirtIONetAdapter:
+    case PCI::DeviceID::VirtIONetAdapterModern:
         return "VirtIONetAdapter"sv;
     case PCI::DeviceID::VirtIOBlockDevice:
         return "VirtIOBlockDevice"sv;

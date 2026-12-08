@@ -95,7 +95,8 @@ UNMAP_AFTER_INIT ErrorOr<bool> VirtIONetworkAdapter::probe(PCI::DeviceIdentifier
 {
     if (pci_device_identifier.hardware_id().vendor_id != PCI::VendorID::VirtIO)
         return false;
-    if (pci_device_identifier.hardware_id().device_id != PCI::DeviceID::VirtIONetAdapter)
+    auto device_id = pci_device_identifier.hardware_id().device_id;
+    if (device_id != PCI::DeviceID::VirtIONetAdapter && device_id != PCI::DeviceID::VirtIONetAdapterModern)
         return false;
     return true;
 }

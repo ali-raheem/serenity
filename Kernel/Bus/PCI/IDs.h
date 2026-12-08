@@ -23,6 +23,7 @@ enum VendorID {
 
 enum DeviceID {
     VirtIONetAdapter = 0x1000,
+    VirtIONetAdapterModern = 0x1041,
     VirtIOBlockDevice = 0x1001,
     VirtIOConsole = 0x1003,
     VirtIOSCSI = 0x1004,
