@@ -65,7 +65,7 @@ void NetworkTask_main(void*)
 
     WaitQueue packet_wait_queue;
     struct WaitState {
-        size_t pending_packets = 0;
+        bool packets_available = false;
         bool timeout_expired = false;
     };
     SpinlockProtected<WaitState, LockRank::None> wait_state;
@@ -79,7 +79,7 @@ void NetworkTask_main(void*)
         }
 
         adapter.on_receive = [&]() {
-            wait_state.with([](WaitState& state) { state.pending_packets++; });
+            wait_state.with([](WaitState& state) { state.packets_available = true; });
             packet_wait_queue.notify_one();
         };
     });
@@ -97,6 +97,13 @@ void NetworkTask_main(void*)
     } meta;
 
     meta.buffer = (u8*)buffer_region->vaddr().get();
+
+    // Adapters can queue packets before on_receive is set above, and we were not
+    // notified about those.
+    wait_state.with([](WaitState& state) { state.packets_available = true; });
+
+    // Limits how long delayed ACKs and retransmits can be held up by a steady stream of packets.
+    static constexpr size_t max_packets_per_iteration = 1024;
 
     while (!Process::current().is_dying()) {
         flush_delayed_tcp_acks();
@@ -118,12 +125,9 @@ void NetworkTask_main(void*)
             timeout_callback();
         }
 
-        size_t pending_packets = 0;
-
-        MUST(packet_wait_queue.wait_until(wait_state, [&pending_packets, &timer](WaitState& state) {
-            if (state.pending_packets > 0 || state.timeout_expired) {
-                pending_packets = state.pending_packets;
-                state.pending_packets = 0;
+        MUST(packet_wait_queue.wait_until(wait_state, [&timer](WaitState& state) {
+            if (state.packets_available || state.timeout_expired) {
+                state.packets_available = false;
                 state.timeout_expired = false;
                 TimerQueue::the().cancel_timer(*timer);
                 return true;
@@ -132,20 +136,32 @@ void NetworkTask_main(void*)
             return false;
         }));
 
-        while (pending_packets > 0) {
+        size_t packets_processed = 0;
+        while (true) {
+            if (packets_processed == max_packets_per_iteration) {
+                // There might be more packets, so don't block before the next iteration.
+                wait_state.with([](WaitState& state) { state.packets_available = true; });
+                break;
+            }
+
+            bool dequeued_packet = false;
             size_t packet_size = 0;
 
             NetworkingManagement::the().for_each([&](auto& adapter) {
-                if (packet_size || !adapter.has_queued_packets()) {
+                if (dequeued_packet || !adapter.has_queued_packets()) {
                     return;
                 }
                 auto size = adapter.dequeue_packet(meta.buffer, buffer_size, meta.packet_timestamp);
                 VERIFY(size.has_value());
                 packet_size = size.value();
-                pending_packets--;
+                dequeued_packet = true;
                 dbgln_if(NETWORK_TASK_DEBUG, "NetworkTask: Dequeued packet from {} ({} bytes)", adapter.name(), packet_size);
                 meta.adapter = adapter;
             });
+
+            if (!dequeued_packet)
+                break;
+            packets_processed++;
 
             if (packet_size < sizeof(EthernetFrameHeader)) {
                 if (packet_size > 0)
